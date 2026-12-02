@@ -1,3 +1,4 @@
+import asyncio
 import httpx
 
 from datetime import datetime, timezone
@@ -106,11 +107,14 @@ async def get_new_releases(limit: int = 20) -> list[dict]:
     artists = await get_popular_artists(limit=25)
     today = datetime.now(timezone.utc).date().isoformat()
 
+    results = await asyncio.gather(
+        *(get_artist_albums(artist["id"], limit=3) for artist in artists),
+        return_exceptions=True,
+    )
+
     albums: list[dict] = []
-    for artist in artists:
-        try:
-            artist_albums = await get_artist_albums(artist["id"], limit=3)
-        except httpx.HTTPError:
+    for artist, artist_albums in zip(artists, results):
+        if isinstance(artist_albums, BaseException):
             continue
 
         for album in artist_albums:
